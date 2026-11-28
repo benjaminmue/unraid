@@ -37,6 +37,18 @@ def check_categories(rel, root):
             problems.append(f"{rel}: category {token} is not 'Main:' or 'Main:Sub'")
 
 
+def check_masked(rel, root):
+    """A masked field holds a secret (token, password, key). CA copies Default
+    and the field value into every new install, so anything there would hand
+    the same secret to every user. Names the field, never the value."""
+    for config in root.iter("Config"):
+        if (config.get("Mask") or "").strip().lower() != "true":
+            continue
+        if (config.get("Default") or "").strip() or (config.text or "").strip():
+            field = config.get("Target") or config.get("Name") or "?"
+            problems.append(f"{rel}: masked field {field} must have an empty Default and value")
+
+
 def ghcr_tag_exists(image):
     """Asks GHCR anonymously whether repository:tag has a manifest."""
     name, _, tag = image.removeprefix("ghcr.io/").rpartition(":")
@@ -83,6 +95,7 @@ for path in sorted((ROOT / "templates").glob("*.xml")):
         problems.append(f"{rel}: Name {name} also used by {names[name]}")
     names[name] = rel
     check_categories(rel, root)
+    check_masked(rel, root)
     if template_url != RAW_BASE + rel.as_posix():
         problems.append(f"{rel}: TemplateURL must be {RAW_BASE + rel.as_posix()}")
 
